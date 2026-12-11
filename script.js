@@ -44,8 +44,9 @@ function initMap() {
     map = L.map('map', { zoomControl: false }).setView([46.603354, 1.888334], 6);
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '© CARTO',
+    // Fond de carte OpenStreetMap (CARTO exige désormais une clé API)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19
     }).addTo(map);
 
