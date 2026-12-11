@@ -4,118 +4,191 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SNCF Analytics - Dashboard</title>
+    <title>SNCF Analytics - Fréquentation des gares françaises</title>
+    <meta name="description"
+        content="Carte et tableau de bord de la fréquentation de 2991 gares françaises entre 2015 et 2024, à partir des données ouvertes SNCF enrichies avec Wikidata.">
+    <meta name="theme-color" content="#0088ce">
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Applique le thème avant l'affichage pour éviter un flash clair
+        document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+    </script>
 </head>
 
 <body>
+    <!-- Icônes (Lucide, licence ISC) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+        <symbol id="i-train" viewBox="0 0 24 24"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /><path d="m9 15-1-1" /><path d="m15 15 1-1" /><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /><path d="m8 19-2 3" /><path d="m16 19 2 3" /></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+        <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" /></symbol>
+        <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></symbol>
+    </svg>
 
-    <div id="loader">Chargement des données...</div>
-
-    <div id="sidebar">
-        <h1>🚄 SNCF Analytics</h1>
-
-        <div class="actions-row">
-            <button id="modeBtn" class="btn btn-secondary" onclick="toggleMode()">
-                📂 JSON
-            </button>
-            <button id="themeBtn" class="btn btn-secondary" onclick="toggleTheme()">
-                🌙 Dark
-            </button>
-        </div>
-
-        <div class="controls-container">
-            <input type="text" id="search" class="search-box" placeholder="🔍 Rechercher une gare..."
-                onkeyup="filterStations()">
-
-            <select id="regionFilter" class="filter-select" onchange="filterStations()">
-                <option value="">🌍 Toutes les régions</option>
-            </select>
-        </div>
-
-        <div id="global-stats">
-            <h3>Vue d'ensemble</h3>
-            <div class="card">
-                <div class="stat-big" id="total-stations">0</div>
-                <div class="stat-desc">Gares affichées</div>
-            </div>
-
-            <h3>Répartition par Région</h3>
-            <div class="card">
-                <div class="chart-wrapper"><canvas id="regionChart"></canvas></div>
-            </div>
-
-            <h3>🏆 Top Trafic</h3>
-            <div class="card" style="padding: 10px;">
-                <div class="top-controls">
-                    <select id="topYearFilter" class="filter-select" onchange="renderTop5()">
-                    </select>
-                    <select id="topCountFilter" class="filter-select" onchange="renderTop5()">
-                        <option value="1">Top 1</option>
-                        <option value="2">Top 2</option>
-                        <option value="3">Top 3</option>
-                        <option value="4">Top 4</option>
-                        <option value="5">Top 5</option>
-                        <option value="6">Top 6</option>
-                        <option value="7">Top 7</option>
-                        <option value="8">Top 8</option>
-                        <option value="9">Top 9</option>
-                        <option value="10">Top 10</option>
-                    </select>
+    <aside id="sidebar">
+        <header class="brand">
+            <div class="brand-title">
+                <span class="brand-logo"><svg class="icon"><use href="#i-train" /></svg></span>
+                <div>
+                    <h1>SNCF Analytics</h1>
+                    <p class="subtitle" id="subtitle">Fréquentation des gares françaises</p>
                 </div>
-                <ul class="top-list" id="top-stations-list"></ul>
             </div>
+            <div class="header-actions">
+                <button id="modeBtn" class="icon-btn" hidden title="Source des données : fichier JSON ou GraphDB en direct">
+                    <svg class="icon"><use href="#i-database" /></svg><span id="modeLabel">JSON</span>
+                </button>
+                <button id="themeBtn" class="icon-btn" aria-label="Changer de thème" title="Changer de thème">
+                    <svg class="icon"><use id="themeIcon" href="#i-moon" /></svg>
+                </button>
+            </div>
+        </header>
 
-            <h3>📉 Top des Pires Trafics</h3>
-            <div class="card" style="padding: 10px;">
-                <div class="top-controls">
-                    <select id="bottomYearFilter" class="filter-select" onchange="renderBottom5()">
-                    </select>
-                    <select id="bottomCountFilter" class="filter-select" onchange="renderBottom5()">
-                        <option value="1">Top 1</option>
-                        <option value="2">Top 2</option>
-                        <option value="3">Top 3</option>
-                        <option value="4">Top 4</option>
-                        <option value="5">Top 5</option>
-                        <option value="6">Top 6</option>
-                        <option value="7">Top 7</option>
-                        <option value="8">Top 8</option>
-                        <option value="9">Top 9</option>
-                        <option value="10">Top 10</option>
-                    </select>
+        <div class="controls">
+            <label class="search">
+                <svg class="icon"><use href="#i-search" /></svg>
+                <input id="search" type="search" placeholder="Rechercher une gare" autocomplete="off" aria-label="Rechercher une gare">
+            </label>
+            <div class="controls-row">
+                <select id="regionFilter" aria-label="Région"></select>
+                <select id="yearFilter" aria-label="Année"></select>
+            </div>
+        </div>
+
+        <section id="overview">
+            <div class="kpis">
+                <div class="kpi">
+                    <span class="kpi-label">Voyageurs</span>
+                    <span class="kpi-value" id="kpi-total">-</span>
+                    <span class="kpi-sub" id="kpi-total-sub"></span>
                 </div>
-                <ul class="top-list" id="bottom-stations-list"></ul>
+                <div class="kpi">
+                    <span class="kpi-label">Évolution</span>
+                    <span class="kpi-value" id="kpi-trend">-</span>
+                    <span class="kpi-sub" id="kpi-trend-sub"></span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi-label">Gares</span>
+                    <span class="kpi-value" id="kpi-stations">-</span>
+                    <span class="kpi-sub">affichées</span>
+                </div>
+                <button class="kpi kpi-link" id="kpi-top-card" type="button">
+                    <span class="kpi-label">La plus fréquentée</span>
+                    <span class="kpi-value kpi-name" id="kpi-top">-</span>
+                    <span class="kpi-sub" id="kpi-top-sub"></span>
+                </button>
             </div>
-        </div>
 
-        <div id="details-panel">
-            <span class="close-btn" onclick="closeDetails()">×</span>
-            <h2 id="st-name">Nom de la gare</h2>
-            <p id="st-geo" style="color: var(--text-secondary); font-size:0.9rem; margin-bottom: 15px;"></p>
-
-            <div class="station-photo-container">
-                <span class="photo-placeholder" id="photo-placeholder">
-                    <span>📷</span>
-                    <span>Recherche photo...</span>
-                </span>
-                <img id="st-photo" src="" alt="Photo de la gare">
-            </div>
-
-            <h3>Évolution Fréquentation</h3>
+            <h2>Évolution de la fréquentation</h2>
             <div class="card">
-                <div class="chart-wrapper"><canvas id="evolutionChart"></canvas></div>
+                <div class="chart chart-md"><canvas id="trendChart" aria-label="Évolution du nombre de voyageurs par année"></canvas></div>
+                <p class="note" id="trend-note"></p>
             </div>
-        </div>
-    </div>
 
-    <div id="map-container">
-        <div id="map"></div>
-    </div>
+            <h2 id="breakdown-title">Voyageurs par région</h2>
+            <div class="card">
+                <div class="chart" id="breakdown-wrapper"><canvas id="breakdownChart"></canvas></div>
+            </div>
+
+            <div id="compare-section" hidden>
+                <h2>Comparaison</h2>
+                <div class="card">
+                    <div class="chips" id="compare-chips"></div>
+                    <div class="chart chart-md"><canvas id="compareChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="section-header">
+                <h2>Gares les plus fréquentées</h2>
+                <select id="topCount" class="mini-select" aria-label="Nombre de gares">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+            <div class="card card-list">
+                <ol class="rank" id="top-list"></ol>
+            </div>
+
+            <div class="section-header">
+                <h2>Gares les moins fréquentées</h2>
+                <select id="bottomCount" class="mini-select" aria-label="Nombre de gares">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+            <div class="card card-list">
+                <ol class="rank" id="bottom-list"></ol>
+                <p class="note">Parmi les gares d'au moins 1 000 voyageurs sur l'année.</p>
+            </div>
+        </section>
+
+        <section id="details" hidden>
+            <button class="back-btn" id="backBtn" type="button">
+                <svg class="icon"><use href="#i-arrow-left" /></svg> Vue d'ensemble
+            </button>
+            <h2 class="station-name" id="st-name"></h2>
+            <p class="station-geo" id="st-geo"></p>
+
+            <div class="kpis kpis-3">
+                <div class="kpi">
+                    <span class="kpi-label" id="st-year-label">Voyageurs</span>
+                    <span class="kpi-value" id="st-total">-</span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi-label" id="st-trend-label">Évolution</span>
+                    <span class="kpi-value" id="st-trend">-</span>
+                </div>
+                <div class="kpi">
+                    <span class="kpi-label">Rang national</span>
+                    <span class="kpi-value" id="st-rank">-</span>
+                </div>
+            </div>
+
+            <div class="photo">
+                <div class="photo-placeholder" id="photo-placeholder">
+                    <svg class="icon"><use href="#i-camera" /></svg><span id="photo-status">Recherche d'une photo</span>
+                </div>
+                <img id="st-photo" alt="">
+            </div>
+
+            <div class="actions">
+                <button class="btn" id="compareBtn" type="button"></button>
+                <button class="btn" id="shareBtn" type="button">
+                    <svg class="icon"><use href="#i-link" /></svg> Copier le lien
+                </button>
+            </div>
+
+            <h2>Fréquentation par année</h2>
+            <div class="card">
+                <div class="chart chart-md"><canvas id="stationChart"></canvas></div>
+            </div>
+        </section>
+
+        <footer class="sources">
+            Données <a href="https://ressources.data.sncf.com" target="_blank" rel="noopener">SNCF Open Data</a>
+            et <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> ·
+            <a href="https://github.com/Lenular91/sncf-data-viz" target="_blank" rel="noopener">Code source</a>
+        </footer>
+    </aside>
+
+    <main id="map-container">
+        <div id="map" aria-label="Carte des gares"></div>
+        <div class="legend" id="legend" aria-hidden="true"></div>
+        <div id="loader"><span class="spinner"></span><span id="loader-text">Chargement des données</span></div>
+        <div id="toast" role="status" aria-live="polite"></div>
+    </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
